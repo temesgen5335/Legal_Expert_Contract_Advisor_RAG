@@ -56,7 +56,6 @@ def load_document(temp_filepath: str) -> list[Document]:
     ext = pathlib.Path(temp_filepath).suffix
     loader = DocumentLoader.supported_extensions.get(ext)
 
-    print(ext)
     if not loader:
         raise DocumentLoaderException(
             f"Invalid extension type {ext}, cannot load this type of file"
@@ -64,7 +63,7 @@ def load_document(temp_filepath: str) -> list[Document]:
 
     loaded = loader(temp_filepath)
     docs = loaded.load()
-    logging.info(docs)
+    logging.info("loaded %d section(s) from %s", len(docs), pathlib.Path(temp_filepath).name)
     return docs
 
 

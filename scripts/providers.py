@@ -182,11 +182,16 @@ def resolve_chat(settings, *, providers=CHAT_PROVIDERS, order=DEFAULT_ORDER) -> 
     return out
 
 
-def build_chat_model(settings=None, *, temperature: float = 0.0, resolution=None):
+def build_chat_model(settings=None, *, temperature: float = 0.0, resolution=None,
+                     **model_kwargs):
     """Return a LangChain chat model for the best available provider.
 
     Raises RuntimeError listing every skip reason if nothing is configured -- an empty
     chain should explain itself rather than surface later as an auth error.
+
+    `model_kwargs` pass straight through to the underlying chat class, so a caller can ask
+    for `streaming=True` and `callbacks=[...]` (how the Flask app streams answer tokens to
+    the browser) without this function needing to know what those mean.
     """
     settings = settings if settings is not None else settings_from_env()
     resolution = resolution or resolve_chat(settings)
@@ -213,7 +218,8 @@ def build_chat_model(settings=None, *, temperature: float = 0.0, resolution=None
                 "extra."
             ) from exc
 
-        return ChatAnthropic(model=model, api_key=api_key, temperature=temperature)
+        return ChatAnthropic(model=model, api_key=api_key, temperature=temperature,
+                             **model_kwargs)
 
     from langchain_openai import ChatOpenAI
 
@@ -222,7 +228,7 @@ def build_chat_model(settings=None, *, temperature: float = 0.0, resolution=None
         base_url = _get(settings, spec.base_url_field) or None
 
     return ChatOpenAI(model=model, api_key=api_key, base_url=base_url,
-                      temperature=temperature)
+                      temperature=temperature, **model_kwargs)
 
 
 # --- embeddings --------------------------------------------------------------------

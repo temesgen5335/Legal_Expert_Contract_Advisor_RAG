@@ -144,7 +144,6 @@ def collect_predictions(contract_path, examples, cache_path=None):
         return [cache[ex["question"]] for ex in examples]
 
     import rag_app
-    from scripts.utils import MEMORY
 
     handle = to_file_storage(contract_path)
     try:
@@ -157,10 +156,10 @@ def collect_predictions(contract_path, examples, cache_path=None):
     sink = cache_path.open("a", encoding="utf-8") if cache_path else None
     try:
         for position, example in enumerate(missing, start=1):
-            # Each evaluation question must be independent. MEMORY is a module-level global
-            # shared by the whole process, so without this the previous question's answer
-            # leaks into this one's context and contaminates the score.
-            MEMORY.clear()
+            # Each evaluation question must be independent. The chain carries its own
+            # conversation memory, so clear it between questions -- otherwise the previous
+            # answer leaks into this one's context and contaminates the score.
+            chain.memory.clear()
 
             question = example["question"]
             LOGGER.info("predict [%d/%d] %s", position, len(missing), question[:90])

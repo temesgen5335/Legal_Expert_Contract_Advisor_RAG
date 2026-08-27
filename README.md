@@ -9,43 +9,33 @@ This project aims to develop a high-precision legal expert system for contract Q
 
 ## Features
 
-- Q&A pipeline with RAG using Langchain 
-- Customizable retriever and generator components
-- Evaluation framework using RAGAS metrics
-- Optimization techniques for improved performance
+- Q&A pipeline with RAG using Langchain
+- Provider-agnostic models: Groq, Gemini, OpenAI, Anthropic, or a local server, plus
+  key-free local embeddings (resolved in `scripts/providers.py`)
+- Streaming chatbot UI (React) over a session-based Flask API
+- Evaluation framework using RAGAS metrics, cached and resumable
+- A tracked synthetic corpus so a fresh clone runs with only a provider key
 
 ## Folder Structure
 
     ├── data
-    │   ├── contracts
-    │   └── Q&A
-    ├── Dockerfile
+    │   └── sample                 # synthetic contract + Q&A (real corpus is gitignored)
     ├── evaluation
     │   ├── data_processing.ipynb
     │   └── ragas.ipynb
     ├── flask
-    │   ├── rag_app.py
-    │   ├── run.py
-    │   └── src
-    ├── frontend
-    │   ├── index.html
-    │   ├── node_modules
-    │   ├── package.json
-    │   ├── package-lock.json
-    │   ├── public
-    │   ├── README.md
-    │   ├── src
-    │   └── vite.config.js
-    ├── LICENSE
+    │   ├── app.py                 # session API: upload, stream chat, history
+    │   └── rag_app.py             # the retrieval pipeline (index once, chat many times)
+    ├── frontend                   # React + Vite chatbot UI
     ├── notebooks
-    │   ├── Autogen_agent.ipynb
-    │   ├── Langchain_exp.ipynb
-    │   └── simple_RAG_.ipynb
-    ├── README.md
+    ├── scripts
+    │   ├── evaluation.py          # RAGAS baseline (cached + resumable)
+    │   ├── make_sample_corpus.py  # renders the specimen PDF
+    │   ├── providers.py           # provider-agnostic chat + embeddings
+    │   └── utils.py
+    ├── tests
     ├── requirements.txt
-    └── scripts
-        ├── evaluation.py
-        └── utils.py
+    └── requirements-notebooks.txt
 
 
 ## Installation
@@ -62,22 +52,69 @@ git clone https://github.com/temesgen5335/Legal_Expert_Contract_Advisor_RAG.git
 cd Legal_Expert_Contract_Advisor_RAG
 ```
 
-3. Create a virtual environment
+3. Create a virtual environment (Python 3.12 — the pinned langchain 0.2 / ragas 0.1
+   stack does not reconcile on 3.13)
 
 ```sh
-python -m venv venv
+python3.12 -m venv .venv
+source .venv/bin/activate  # On Windows, use .venv\Scripts\activate
 ```
 
-4. Activate the environment
-
-```sh
-source venv/bin/activate  # On Windows, use venv\Scripts\activate
-```
-
-3. Install the required dependencies:
+4. Install the dependencies
 
 ```sh
 pip install -r requirements.txt
+# local, key-free embeddings (Groq has no embeddings endpoint). Pinned via -c so torch
+# does not drag the langchain stack forward:
+pip install -c requirements.txt "langchain-huggingface<0.1" "sentence-transformers>=3.0"
+```
+
+5. Add a provider key to a `.env` file at the repo root (any one provider):
+
+```sh
+echo 'GROQ_API_KEY=gsk_your_key_here' > .env      # or GEMINI_API_KEY / OPENAI_API_KEY / ...
+```
+
+## Running the chatbot
+
+Two processes. **Backend** (Flask, port 5000):
+
+```sh
+python flask/app.py
+```
+
+**Frontend** (React + Vite, port 5173):
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173, drop a contract (PDF/DOCX/TXT/EPUB) into the sidebar, click
+**Index & start chat**, and ask questions — answers stream back token by token with the
+retrieved clauses as sources. Point the UI at a deployed backend with
+`VITE_API_BASE=https://your-host npm run build`.
+
+## Running the evaluation
+
+Produces a per-question RAGAS score table. Predictions are cached and scoring is
+resumable, so a run that hits a free-tier daily token cap can be re-run to continue.
+
+```sh
+python scripts/make_sample_corpus.py            # render the specimen PDF (first time)
+python scripts/evaluation.py --limit 4          # quick smoke test
+python scripts/evaluation.py                    # all rows -> evaluation/baseline_scores.csv
+```
+
+Use `--batch N` to score at most N new rows per run, and `--contract` / `--qna` to point
+at a real corpus. Provider and rate-limit knobs (env): `EMBEDDINGS_FILTER_THRESHOLD`,
+`RAGAS_MAX_WORKERS`, `RAGAS_TIMEOUT`, `RAGAS_ANSWER_RELEVANCY_STRICTNESS`.
+
+Run the tests (no key or network needed):
+
+```sh
+python tests/test_providers.py && python tests/test_sample_corpus.py && python tests/test_eval_dataset.py
 ```
 
 

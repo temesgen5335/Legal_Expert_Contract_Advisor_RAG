@@ -1,142 +1,258 @@
-.chat
-{
-    list-style: none;
-    margin: 0;
-    padding: 0;
+:root {
+  --bg: #f7f7f8;
+  --panel: #ffffff;
+  --border: #e3e3e8;
+  --accent: #2f6f4f;
+  --accent-ink: #ffffff;
+  --user: #2f6f4f;
+  --bot: #eef1f4;
+  --ink: #1c1c1e;
+  --muted: #6b7280;
+  --danger: #b42318;
 }
 
-.chat li
-{
-    margin-bottom: 10px;
-    padding-bottom: 5px;
-    border-bottom: 1px dotted #B3A9A9;
+* {
+  box-sizing: border-box;
 }
 
-.chat li.left .chat-body
-{
-    margin-left: 60px;
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
 }
 
-.chat li.right .chat-body
-{
-    margin-right: 60px;
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
-
-.chat li .chat-body p
-{
-    margin: 0;
-    color: #777777;
+.layout {
+  flex: 1;
+  display: flex;
+  min-height: 0;
 }
 
-.panel .slidedown .glyphicon, .chat .glyphicon
-{
-    margin-right: 5px;
-}
-
-.panel-body
-{
-    overflow-y: scroll;
-    height: 250px;
-}
-
-::-webkit-scrollbar-track
-{
-    -webkit-box-shadow: inset 0 0 6px rgba(0,0,0,0.3);
-    background-color: #F5F5F5;
-}
-
-::-webkit-scrollbar
-{
-    width: 12px;
-    background-color: #F5F5F5;
-}
-
-::-webkit-scrollbar-thumb
-{
-    -webkit-box-shadow: inset 0 0 6px rgba(0,0,0,.3);
-    background-color: #555;
-}
-
-.message-text {
-    font-family: 'Arial', sans-serif;
-    font-size: 16px;
-    color: #333;
-  }
- 
-
+/* ---- Sidebar ---- */
 .sidebar {
-    background: #f5f5f5;
-    padding: 20px;
-    height: 100%;
-  }
-  
-  .dropzone {
-    border: 2px dashed #0087F7;
-    border-radius: 4px;
-    padding: 20px;
-    text-align: center;
-    cursor: pointer;
-    margin-top: 20px;
-  }
+  width: 320px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 20px;
+  overflow-y: auto;
+}
 
-.sidebar-container {
-    width: 30%;
-    height: 100%;
-    background: #f5f5f5;
-    padding: 20px;
-  }
-  
-  .main-content {
-    width: 70%;
-    padding: 20px;
-  }
-  
-  .remove-file {
-    color: #ff0000;
-    cursor: pointer;
-    margin-left: 10px;
-  }
-  
-  .remove-file:hover {
-    text-decoration: underline;
-  }
+.sidebar h2 {
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0 0 16px;
+}
 
-  .sidebar {
-    background-color: #f8f9fa;
-    padding: 20px;
-    border-right: 1px solid #dee2e6;
-  }
-  
-  h2 {
-    color: #343a40;
-  }
-  
-  .dropzone {
-    border: 2px dashed #007bff;
-    border-radius: 4px;
-    padding: 20px;
-    text-align: center;
-    cursor: pointer;
-    margin-top: 20px;
-    color: #007bff;
-  }
-  
-  .uploaded-files {
-    margin-top: 20px;
-    color: #343a40;
-  }
-  
-  .remove-file {
-    color: #dc3545;
-    cursor: pointer;
-    margin-left: 10px;
-  }
-  
-  .remove-file:hover {
-    text-decoration: underline;
-  }
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
 
-  .uploaded-files ul li {
-    word-wrap: break-word;
+.dropzone:hover {
+  border-color: var(--accent);
+  background: #f0f6f2;
+}
+
+.dropzone p {
+  margin: 0 0 6px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.file-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+}
+
+.file-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0;
+}
+
+.link-btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.primary-btn {
+  width: 100%;
+  padding: 10px 16px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.composer .primary-btn {
+  width: auto;
+  padding: 10px 22px;
+}
+
+.primary-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.session-box .session-label {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+/* ---- Chat ---- */
+.chat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-panel {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.empty-hint {
+  margin: auto;
+  color: var(--muted);
+}
+
+.message-row {
+  display: flex;
+}
+
+.from-user {
+  justify-content: flex-end;
+}
+
+.from-bot {
+  justify-content: flex-start;
+}
+
+.bubble {
+  max-width: 72%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  line-height: 1.5;
+}
+
+.bubble-user {
+  background: var(--user);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.bubble-bot {
+  background: var(--bot);
+  color: var(--ink);
+  border-bottom-left-radius: 4px;
+}
+
+.bubble-role {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+  margin-bottom: 4px;
+}
+
+.bubble-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.bubble-time {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.caret {
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
   }
+}
+
+/* ---- Composer ---- */
+.error-banner {
+  margin: 0 24px;
+  padding: 10px 14px;
+  background: #fdecea;
+  color: var(--danger);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.composer {
+  display: flex;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.composer-input {
+  flex: 1;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 15px;
+  outline: none;
+}
+
+.composer-input:focus {
+  border-color: var(--accent);
+}
+
+.composer-input:disabled {
+  background: var(--bg);
+}
