@@ -1,0 +1,278 @@
+SPECIMEN DOCUMENT -- NOT A REAL AGREEMENT
+This is a synthetic contract written solely as a test fixture for the Contract Advisor
+RAG pipeline. The parties, dates, sums and terms are invented. It is not legal advice,
+it records no actual transaction, and no person or company named in it exists.
+
+
+                       ADVISORY SERVICES AGREEMENT
+
+
+THIS ADVISORY SERVICES AGREEMENT (this "Agreement") is entered into and made effective
+as of 3 March 2025 (the "Effective Date"), by and between:
+
+    NORTHWIND VENTURES LTD., a company incorporated under the laws of Kenya, with its
+    registered office at 14 Riverside Drive, Nairobi, Kenya (the "Company"); and
+
+    MS. ADA KENSINGTON, an individual of Plot 22, Ring Road, Kilimani, Nairobi, Kenya
+    (the "Advisor").
+
+The Company and the Advisor are referred to individually as a "Party" and together as
+the "Parties".
+
+WHEREAS the Company wishes to engage the Advisor to provide certain strategic advisory
+services, and the Advisor wishes to provide such services, on the terms set out below;
+
+NOW THEREFORE the Parties agree as follows.
+
+
+SECTION 1. ENGAGEMENT AND SERVICES
+
+1.01  Engagement. The Company engages the Advisor, and the Advisor accepts the
+engagement, to provide strategic advisory services in relation to the Company's
+expansion into East African markets (the "Services").
+
+1.02  Scope. The Services comprise: (a) market entry assessment for Kenya, Ethiopia and
+Rwanda; (b) review of prospective distribution partners; (c) attendance at up to two
+board meetings per calendar quarter; and (d) such further advisory work as the Parties
+may agree in writing from time to time.
+
+1.03  Standard of Performance. The Advisor shall perform the Services with the degree of
+skill, care and diligence reasonably expected of a professional adviser of comparable
+experience, and in compliance with all applicable laws.
+
+1.04  No Exclusivity. Nothing in this Agreement prevents the Advisor from providing
+services to other persons, provided such engagement does not breach Section 8.
+
+
+SECTION 2. TERM AND TERMINATION
+
+2.01  Term. This Agreement commences on the Effective Date and continues for an initial
+period of eighteen (18) months, unless terminated earlier in accordance with this
+Section 2. Thereafter it renews automatically for successive periods of six (6) months
+unless either Party gives written notice of non-renewal at least forty-five (45) days
+before the end of the then-current period.
+
+2.02  Termination for Convenience. Either Party may terminate this Agreement at any time
+for any reason by giving the other Party thirty (30) days' prior written notice.
+
+2.03  Termination for Cause. The Company may terminate this Agreement with immediate
+effect, and without any notice period, upon written notice to the Advisor if the Advisor:
+(a) commits a material breach of this Agreement which is not remedied within ten (10)
+days of written notice; (b) is convicted of an offence involving dishonesty; or
+(c) becomes subject to insolvency proceedings.
+
+2.04  Consequences of Termination. On termination the Advisor shall promptly deliver to
+the Company all Work Product and all Confidential Information in the Advisor's
+possession, and the Company shall pay the Advisor for Services properly performed up to
+the effective date of termination. Sections 5, 6, 7, 8, 9, 10 and 11 survive termination.
+
+
+SECTION 3. FEES AND PAYMENT
+
+3.01  Fees. The Company shall pay the Advisor a fee of one hundred and eighty United
+States Dollars (USD 180) per hour of Services properly performed.
+
+3.02  Monthly Cap. The Advisor shall not perform, and the Company shall not be liable to
+pay for, more than sixty (60) hours of Services in any calendar month, unless the Company
+has approved the additional hours in advance and in writing.
+
+3.03  Invoicing. The Advisor shall invoice the Company monthly in arrears, itemised by
+date and activity. The Company shall pay each undisputed invoice within thirty (30) days
+of receipt.
+
+3.04  No Further Entitlement. The fees under Section 3.01 are the Advisor's sole
+consideration for the Services. The Advisor is not entitled to any bonus, commission,
+overtime premium, equity award, pension contribution, medical cover, paid leave or any
+other benefit of any kind.
+
+3.05  Taxes. The Advisor is solely responsible for all taxes, levies and statutory
+contributions arising on the fees. The Company may withhold amounts required by law.
+
+
+SECTION 4. EXPENSES
+
+4.01  Reimbursement. The Company shall reimburse the Advisor for reasonable travel and
+accommodation expenses necessarily incurred in performing the Services.
+
+4.02  Pre-Approval. Any single expense exceeding five hundred United States Dollars
+(USD 500) requires the Company's written pre-approval. An expense incurred without such
+pre-approval is not reimbursable.
+
+4.03  Substantiation. All claims for reimbursement, of whatever amount, must be supported
+by original receipts submitted within thirty (30) days of the expense being incurred. No
+claim is reimbursable without a receipt.
+
+
+SECTION 5. INDEPENDENT CONTRACTOR STATUS
+
+5.01  Relationship. The Advisor is an independent contractor. Nothing in this Agreement
+creates a relationship of employer and employee, partnership, joint venture or agency
+between the Parties.
+
+5.02  No Authority. The Advisor has no authority to enter into any commitment on behalf
+of the Company, or to hold herself out as having such authority.
+
+5.03  Reclassification. If any competent authority or court determines that the Advisor
+was in substance an employee of the Company during any period, then the fees already paid
+in respect of that period shall be deemed retroactively to have comprised seventy per cent
+(70%) salary and thirty per cent (30%) employment benefits and statutory entitlements. The
+Parties agree that the fees already paid represent the Company's entire liability for that
+period, and no additional or top-up payment of any kind shall be due from the Company by
+reason of such reclassification.
+
+
+SECTION 6. CONFIDENTIALITY
+
+6.01  Definition. "Confidential Information" means all non-public information of the
+Company disclosed to or obtained by the Advisor in connection with the Services,
+including financial information, business plans, customer and partner lists, pricing and
+technical information, whether or not marked as confidential.
+
+6.02  Obligation. The Advisor shall keep all Confidential Information secret, shall use
+it only for the purpose of performing the Services, and shall not disclose it to any
+third party without the Company's prior written consent.
+
+6.03  Duration. The obligations in this Section 6 take effect on the Effective Date and
+continue for five (5) years after the termination or expiry of this Agreement. Termination
+of this Agreement does not release the Advisor from this Section 6.
+
+6.04  Exclusions. Section 6.02 does not apply to information which is or becomes public
+through no fault of the Advisor, was lawfully known to the Advisor before disclosure, or
+is required to be disclosed by law or by court order, provided the Advisor gives the
+Company prompt written notice where lawful to do so.
+
+
+SECTION 7. INTELLECTUAL PROPERTY
+
+7.01  Assignment. All reports, models, analyses, presentations and other materials created
+by the Advisor in the course of performing the Services (the "Work Product"), and all
+intellectual property rights in them, vest in and are hereby assigned absolutely to the
+Company on creation.
+
+7.02  Pre-Existing Materials. The Advisor retains ownership of methodologies, templates
+and know-how existing before the Effective Date, and grants the Company a perpetual,
+non-exclusive, royalty-free licence to use them to the extent embedded in the Work Product.
+
+7.03  Moral Rights. To the extent permitted by law, the Advisor waives all moral rights
+in the Work Product.
+
+
+SECTION 8. NON-COMPETE AND NON-SOLICITATION
+
+8.01  Non-Compete. For twelve (12) months following termination of this Agreement, the
+Advisor shall not provide advisory services to any person whose principal business
+competes directly with the Company, within the territory of Kenya, Ethiopia and Rwanda
+(the "Restricted Territory"). This restriction does not apply outside the Restricted
+Territory.
+
+8.02  Non-Solicitation. For twelve (12) months following termination, the Advisor shall
+not solicit for employment any employee of the Company with whom the Advisor had material
+contact during the Term.
+
+8.03  Reasonableness. The Advisor acknowledges that the restrictions in this Section 8 are
+reasonable and necessary to protect the Company's legitimate interests.
+
+
+SECTION 9. INDEMNITY AND LIMITATION OF LIABILITY
+
+9.01  Indemnity. The Advisor shall indemnify the Company against any loss arising from the
+Advisor's gross negligence, wilful misconduct or breach of Section 6.
+
+9.02  Cap. Save in respect of the matters in Section 9.03, the aggregate liability of
+either Party under or in connection with this Agreement shall not exceed the total fees
+actually paid by the Company to the Advisor in the six (6) months immediately preceding
+the event giving rise to the claim.
+
+9.03  Excluded Matters. The cap in Section 9.02 does not apply to liability for fraud, for
+death or personal injury caused by negligence, or to the Advisor's obligations under
+Section 6.
+
+9.04  Consequential Loss. Neither Party is liable for loss of profit, loss of business or
+any indirect or consequential loss.
+
+
+SECTION 10. DISPUTE RESOLUTION
+
+10.01  Dispute Notice. A Party disputing any invoice, calculation or other matter arising
+under this Agreement shall submit a written notice setting out the grounds of the dispute
+(a "Dispute Notice") within fifteen (15) business days of becoming aware of the matter. A
+matter not disputed within that period is deemed accepted.
+
+10.02  Escalation. The Parties shall first attempt in good faith to resolve any dispute by
+negotiation between senior representatives for a period of twenty (20) days from the
+Dispute Notice.
+
+10.03  Independent Accountant. Where a dispute concerns the calculation of fees or hours,
+the matter shall be referred to an independent accounting firm agreed by the Parties (the
+"Accounting Firm"), whose determination shall be final and binding. The Accounting Firm's
+costs shall be borne equally by the Parties.
+
+10.04  Arbitration. Any dispute not resolved under Sections 10.02 and 10.03 shall be
+referred to and finally resolved by arbitration seated in Nairobi, Kenya, under the rules
+of the Nairobi Centre for International Arbitration, before a single (1) arbitrator. The
+arbitral panel shall consist of one arbitrator only.
+
+
+SECTION 11. GOVERNING LAW AND JURISDICTION
+
+11.01  Governing Law. This Agreement and any dispute arising out of it are governed by and
+construed in accordance with the laws of Kenya.
+
+11.02  Jurisdiction. Subject to Section 10.04, the courts of Kenya have exclusive
+jurisdiction. No court outside Kenya has jurisdiction over any dispute arising under this
+Agreement.
+
+
+SECTION 12. NOTICES
+
+12.01  Form. Every notice under this Agreement must be in writing and delivered by hand,
+by internationally recognised courier, or by electronic mail to the address in
+Section 12.02.
+
+12.02  Addresses. Notices to the Company: legal@northwind.example, 14 Riverside Drive,
+Nairobi. Notices to the Advisor: a.kensington@example.com, Plot 22, Ring Road, Kilimani,
+Nairobi.
+
+12.03  Deemed Receipt. A notice delivered by hand is deemed received on delivery; by
+courier, on the second business day after despatch; by electronic mail, on the next
+business day after sending. Notice by telephone or text message is not valid notice under
+this Agreement.
+
+
+SECTION 13. GENERAL
+
+13.01  Assignment. The Advisor may not assign, subcontract or otherwise transfer any of
+her rights or obligations under this Agreement without the Company's prior written
+consent. The Company may assign this Agreement to any member of its group.
+
+13.02  Entire Agreement. This Agreement constitutes the entire agreement between the
+Parties in relation to the Services and supersedes all prior discussions, understandings
+and agreements, whether written or oral.
+
+13.03  Amendment. No amendment or variation of this Agreement is effective unless it is in
+writing and signed by both Parties. No oral variation has any effect.
+
+13.04  Severability. If any provision is held to be invalid or unenforceable, the
+remaining provisions continue in full force.
+
+13.05  Counterparts. This Agreement may be executed in counterparts, each of which is an
+original and all of which together constitute one instrument.
+
+
+IN WITNESS WHEREOF the Parties have executed this Agreement as of the Effective Date.
+
+
+For and on behalf of NORTHWIND VENTURES LTD.
+
+    Name:  J. Mwangi
+    Title: Director
+    Date:  3 March 2025
+
+
+THE ADVISOR
+
+    Name:  Ada Kensington
+    Date:  3 March 2025
+
+
+--- END OF SPECIMEN DOCUMENT ---

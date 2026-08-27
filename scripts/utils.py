@@ -2,12 +2,11 @@
 """
 import logging
 import pathlib
-from unittest import loader
 import pandas as pd
 
 from typing import Any
 
-from langchain.document_loaders import (
+from langchain_community.document_loaders import (
     TextLoader,
     UnstructuredEPubLoader,
     UnstructuredWordDocumentLoader,
@@ -69,23 +68,47 @@ def load_document(temp_filepath: str) -> list[Document]:
     return docs
 
 
-def load_data(temp_filepath: str) -> list[Document]:
-    """Load a file and return it as a list of documents.
+def load_data(dir_path: str, glob: str = "**/*.pdf") -> list[Document]:
+    """Load every file matching `glob` under a directory and return them as documents.
     """
-    loaded = loader(temp_filepath, glob="*.pdf", loader_cls=PDFMinerLoader)
+    loaded = DirectoryLoader(dir_path, glob=glob, loader_cls=PDFMinerLoader)
     docs = loaded.load()
-    logging.info(docs)
+    logging.info("loaded %d document(s) from %s", len(docs), dir_path)
     return docs
 
 
-def load_qna_data(temp_filepath):
+# The Q&A sheets have been written with both singular and plural headers over the life of
+# this repo. Accept either rather than raising a bare KeyError on the wrong one.
+QUESTION_COLUMNS = ("Question", "Questions", "question", "questions")
+ANSWER_COLUMNS = ("Answer", "Answers", "answer", "answers")
+
+
+def resolve_column(frame: pd.DataFrame, candidates: tuple[str, ...], kind: str) -> str:
+    """Return the first candidate header present in `frame`, or explain what was found."""
+    for name in candidates:
+        if name in frame.columns:
+            return name
+    raise KeyError(
+        f"no {kind} column in the Q&A sheet: looked for {list(candidates)}, "
+        f"found {list(frame.columns)}"
+    )
+
+
+def load_qna_data(temp_filepath: str) -> list[dict]:
+    """Read a Q&A sheet into RAGAS-shaped examples.
+
+    Returns dicts keyed `question` / `ground_truth`, matching the column names
+    ragas>=0.1 expects (`ground_truth` is a string, not a list).
+    """
     qna = pd.read_csv(temp_filepath)
-    eval_questions = qna['Questions'].tolist()
-    eval_answers = qna['Answers'].tolist()
+    q_col = resolve_column(qna, QUESTION_COLUMNS, "question")
+    a_col = resolve_column(qna, ANSWER_COLUMNS, "answer")
 
     examples = [
-        {"query": q, "ground_truths": [eval_answers[i]]}
-        for i, q in enumerate(eval_questions)
+        {"question": str(row[q_col]).strip(), "ground_truth": str(row[a_col]).strip()}
+        for _, row in qna.iterrows()
+        if str(row[q_col]).strip() and str(row[q_col]).strip().lower() != "nan"
     ]
 
+    logging.info("loaded %d Q&A pair(s) from %s", len(examples), temp_filepath)
     return examples

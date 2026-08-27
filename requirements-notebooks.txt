@@ -1,0 +1,16 @@
+# Exploration-only dependencies for notebooks/ and the non-evaluation cells of
+# evaluation/. None of this is needed to serve the app or to produce the baseline
+# RAGAS table -- install it only to re-run the experiments.
+
+-r requirements.txt
+
+PyMuPDF>=1.24,<2                # `fitz`, in notebooks/simple_RAG_.ipynb
+weaviate-client>=4.6,<5         # the Weaviate store explored in simple_RAG_.ipynb
+pyautogen>=0.2,<0.3             # notebooks/Autogen_agent.ipynb
+litellm>=1.40
+python-Levenshtein>=0.25
+jupyter>=1.0
+ipywidgets>=8.1                 # silences the tqdm IProgress warning in saved outputs
+
+# notebooks/Autogen_agent.ipynb also imports `google.colab`, which only exists inside
+# Google Colab. That notebook does not run locally without edits.
