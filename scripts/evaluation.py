@@ -32,10 +32,10 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 # `flask/` is a plain directory, not a package, and its name collides with the Flask
-# library -- so put it on sys.path and import `rag_app` directly (the way flask/run.py
-# already does). The previous `from backend.rag_app import ...` named a `backend/`
-# directory that has never existed in this repo, so this module raised ImportError
-# before it could do anything at all.
+# library -- so put it on sys.path and import `rag_app` directly (the way flask/app.py
+# does). The previous `from backend.rag_app import ...` named a `backend/` directory that
+# has never existed in this repo, so this module raised ImportError before it could do
+# anything at all.
 for _entry in (REPO_ROOT, REPO_ROOT / "flask"):
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
@@ -265,6 +265,9 @@ def score_dataset(dataset, raise_exceptions=False):
 # The metric columns ragas adds to the per-row frame, in report order.
 METRIC_COLUMNS = ("faithfulness", "answer_relevancy", "context_precision", "context_recall")
 
+# Metrics that need no retrieved context, so they should score even for a retrieval miss.
+CONTEXT_FREE_METRICS = frozenset({"answer_relevancy"})
+
 
 def already_scored_questions(out_path):
     """Return the set of questions already present in an incremental score CSV."""
@@ -309,20 +312,19 @@ def score_incrementally(records, out_path, batch=None):
         result = score_dataset(dataset)
         row = result.to_pandas()
 
-        # Two very different reasons a metric comes back NaN, told apart by whether the row
-        # actually retrieved anything:
-        #   * contexts retrieved, yet NaN  -> a *transient* failure (daily token cap or a
-        #     timeout that score_dataset swallowed). Retrying works, so do NOT persist it
-        #     (that would bake the failure in as "scored") -- stop and let a re-run pick it
-        #     up once budget is back.
-        #   * contexts empty               -> a *permanent* retrieval miss: the retriever
-        #     found nothing for this question, so the context metrics can't be computed no
-        #     matter how often we retry. Persist it honestly (a low/blank retrieval score
-        #     is the true result) and move on, rather than looping on it forever.
+        # A NaN metric is either a transient failure (daily token cap / a timeout that
+        # score_dataset swallowed) or a genuine, permanent result -- told apart by which
+        # metrics *should* have a value for this row. When contexts were retrieved, all
+        # four should; when retrieval returned nothing, only the context-free metrics
+        # (answer_relevancy) should -- the context metrics are legitimately blank and must
+        # not be retried forever. A NaN among the *expected* metrics means a transient
+        # failure: don't persist it (that bakes the failure in as "scored"), stop and let a
+        # re-run pick it up. Otherwise persist honestly and move on.
         had_contexts = bool(record.get("contexts"))
         present = [c for c in METRIC_COLUMNS if c in row.columns]
-        if had_contexts and row[present].isna().any(axis=None):
-            failed = [c for c in present if bool(row[c].isna().any())]
+        expected = present if had_contexts else [c for c in present if c in CONTEXT_FREE_METRICS]
+        if expected and row[expected].isna().any(axis=None):
+            failed = [c for c in expected if bool(row[c].isna().any())]
             LOGGER.warning(
                 "row not scored (NaN in %s) -- likely the daily token cap or a timeout. "
                 "Stopping; re-run to retry this row once budget is back.",

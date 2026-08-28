@@ -83,18 +83,39 @@ Two processes. **Backend** (Flask, port 5000):
 python flask/app.py
 ```
 
+> On macOS port 5000 is taken by AirPlay Receiver. Either turn it off (System Settings →
+> General → AirDrop & Handoff → AirPlay Receiver) or run on another port:
+> `PORT=5001 python flask/app.py`.
+
 **Frontend** (React + Vite, port 5173):
 
 ```sh
 cd frontend
 npm install
-npm run dev
+npm run dev            # if the backend isn't on :5000, use: VITE_API_BASE=http://localhost:5001 npm run dev
 ```
 
-Open http://localhost:5173, drop a contract (PDF/DOCX/TXT/EPUB) into the sidebar, click
-**Index & start chat**, and ask questions — answers stream back token by token with the
-retrieved clauses as sources. Point the UI at a deployed backend with
-`VITE_API_BASE=https://your-host npm run build`.
+Open http://localhost:5173. Start a chat one of two ways:
+
+- **From the library** — pick a document already under `data/` (the tracked specimen, or a
+  real corpus you drop in).
+- **Upload** — drag &amp; drop a contract (PDF/DOCX/TXT/EPUB).
+
+Answers stream back token by token, each with a collapsible **Sources** panel of the
+retrieved clauses. Every chat is a **session**: they're listed in the left rail, you can
+switch between them, start a **New chat** on another document while the current one stays
+open, and history is saved in your browser (survives reload). Point the UI at a deployed
+backend with `VITE_API_BASE=https://your-host npm run build`.
+
+### Backend API
+
+| Method | Route | Purpose |
+|---|---|---|
+| `GET`  | `/api/documents` | list ingestible files under `data/` |
+| `POST` | `/api/sessions` | index an upload (`files`) or a library doc (`document` id) → `session_id` |
+| `POST` | `/api/chat` | stream an answer (SSE) for `{session_id, question}` |
+| `GET`  | `/api/sessions/<id>/messages` | conversation history |
+| `DELETE` | `/api/sessions/<id>` | drop a session |
 
 ## Running the evaluation
 

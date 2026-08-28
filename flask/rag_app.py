@@ -108,16 +108,41 @@ def configure_retriever(
 def index_files(uploaded_files, *, location: str | None = None,
                 collection_name: str = "contract_documents") -> BaseRetriever:
     """Persist each uploaded file to a temp path, load it, and build a retriever once."""
+    from werkzeug.utils import secure_filename
+
     docs = []
     with tempfile.TemporaryDirectory() as temp_dir:
         for file in uploaded_files:
-            temp_filepath = os.path.join(temp_dir, file.filename)
+            # The client controls file.filename; secure_filename strips any path so a
+            # crafted name like "../../evil" cannot escape the temp directory. Keep the
+            # original suffix as a fallback so load_document can still pick a loader.
+            safe_name = secure_filename(file.filename or "") or (
+                "upload" + os.path.splitext(file.filename or "")[1]
+            )
+            temp_filepath = os.path.join(temp_dir, safe_name)
             file.save(temp_filepath)
             docs.extend(load_document(temp_filepath))
     if not docs:
         raise ValueError("no readable documents in the upload")
     LOGGER.info("indexing %d document section(s) from %d file(s)",
                 len(docs), len(uploaded_files))
+    return configure_retriever(docs, location=location, collection_name=collection_name)
+
+
+def index_paths(paths, *, location: str | None = None,
+                collection_name: str = "contract_documents") -> BaseRetriever:
+    """Load documents already on disk (e.g. the corpus under data/) and build a retriever.
+
+    The server-side analogue of `index_files`: it takes real filesystem paths rather than
+    werkzeug uploads, which lets a session be (re)built from a document that lives in the
+    repo -- both for the "pick from data/" picker and for re-indexing after a restart.
+    """
+    docs = []
+    for path in paths:
+        docs.extend(load_document(str(path)))
+    if not docs:
+        raise ValueError("no readable documents at the given paths")
+    LOGGER.info("indexing %d document section(s) from %d path(s)", len(docs), len(paths))
     return configure_retriever(docs, location=location, collection_name=collection_name)
 
 

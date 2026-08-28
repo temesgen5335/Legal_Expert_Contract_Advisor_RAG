@@ -21,6 +21,7 @@ import queue
 import sys
 import threading
 import uuid
+from pathlib import Path
 
 from flask import Flask, Response, jsonify, request, stream_with_context
 from flask_cors import CORS
@@ -33,6 +34,11 @@ REPO_ROOT = os.path.dirname(HERE)
 for _entry in (REPO_ROOT, HERE):
     if _entry not in sys.path:
         sys.path.insert(0, _entry)
+
+# The corpus the document picker offers. Anything ingestible dropped under data/ (the
+# tracked sample, or a real corpus a user adds) shows up automatically.
+DATA_DIR = Path(REPO_ROOT) / "data"
+INGESTIBLE_EXTS = {".pdf", ".docx", ".doc", ".txt", ".epub"}
 
 import rag_app  # noqa: E402
 from scripts.providers import describe, resolve_chat, settings_from_env  # noqa: E402
@@ -77,6 +83,23 @@ def _serialize_messages(memory) -> list[dict]:
     return out
 
 
+def _safe_data_path(doc_id: str) -> Path:
+    """Resolve a data/-relative document id to a real path, rejecting traversal.
+
+    `doc_id` comes from the client (the picker, or a stored session source), so it is
+    untrusted: a value like `../../etc/passwd` must never resolve outside data/.
+    """
+    data_root = DATA_DIR.resolve()
+    candidate = (data_root / doc_id).resolve()
+    if not candidate.is_relative_to(data_root):
+        raise ValueError("document id escapes the data directory")
+    if not candidate.is_file():
+        raise ValueError(f"no such document: {doc_id}")
+    if candidate.suffix.lower() not in INGESTIBLE_EXTS:
+        raise ValueError(f"unsupported document type: {candidate.suffix}")
+    return candidate
+
+
 @app.get("/api/health")
 def health():
     settings = settings_from_env()
@@ -87,30 +110,82 @@ def health():
     })
 
 
+@app.get("/api/documents")
+def list_documents():
+    """List the ingestible documents under data/ for the picker."""
+    data_root = DATA_DIR.resolve()
+    documents = []
+    if data_root.is_dir():
+        for path in sorted(data_root.rglob("*")):
+            if path.is_file() and path.suffix.lower() in INGESTIBLE_EXTS:
+                rel = path.relative_to(data_root)
+                documents.append({
+                    "id": str(rel),
+                    "name": path.name,
+                    "relpath": f"data/{rel}",
+                    "size": path.stat().st_size,
+                })
+    return jsonify({"documents": documents})
+
+
+def _requested_document_ids() -> list[str]:
+    """Collect server-side document ids from either a multipart form or a JSON body."""
+    ids = request.form.getlist("document")
+    if ids:
+        return ids
+    raw = (request.get_json(silent=True) or {}).get("document")
+    if isinstance(raw, str):
+        return [raw]
+    if isinstance(raw, list):
+        return [str(x) for x in raw]
+    return []
+
+
 @app.post("/api/sessions")
 def create_session():
-    """Upload one or more documents, index them once, and open a chat session."""
+    """Open a chat session from either uploaded files or a document already in data/.
+
+    Index once, keyed by the new session id in an in-memory store so concurrent sessions
+    never collide. The source (upload vs server-doc ids) is kept so a data/-backed session
+    can be re-indexed after a restart.
+    """
     uploaded = request.files.getlist("files")
-    if not uploaded:
-        return jsonify({"error": "attach at least one file under the 'files' field"}), 400
+    doc_ids = _requested_document_ids()
 
     session_id = uuid.uuid4().hex
+    collection = f"session_{session_id}"
     try:
-        # In-memory store keyed by the session id, so concurrent sessions never collide.
-        retriever = rag_app.index_files(
-            uploaded, location=":memory:", collection_name=f"session_{session_id}",
-        )
+        if uploaded:
+            retriever = rag_app.index_files(uploaded, location=":memory:",
+                                            collection_name=collection)
+            files = [f.filename for f in uploaded]
+            source = {"kind": "upload", "names": files}
+        elif doc_ids:
+            paths = [_safe_data_path(d) for d in doc_ids]
+            retriever = rag_app.index_paths(paths, location=":memory:",
+                                            collection_name=collection)
+            files = [p.name for p in paths]
+            source = {"kind": "server", "ids": doc_ids}
+        else:
+            return jsonify({"error": "attach files under 'files' or name a 'document' "
+                                     "id from GET /api/documents"}), 400
+    except ValueError as exc:  # bad id / unreadable / traversal
+        return jsonify({"error": str(exc)}), 400
     except Exception as exc:  # noqa: BLE001 -- surface indexing failures to the client
         app.logger.exception("indexing failed")
-        return jsonify({"error": f"could not index the upload: {exc}"}), 400
+        return jsonify({"error": f"could not index the document: {exc}"}), 400
 
     with _LOCK:
         SESSIONS[session_id] = {
             "retriever": retriever,
             "memory": init_memory(),
-            "files": [f.filename for f in uploaded],
+            "files": files,
+            "source": source,
+            # Serializes chats within this session: its ConversationBufferMemory is not
+            # thread-safe, and a persisted session is easily opened in two tabs at once.
+            "lock": threading.Lock(),
         }
-    return jsonify({"session_id": session_id, "files": SESSIONS[session_id]["files"]})
+    return jsonify({"session_id": session_id, "files": files, "title": ", ".join(files)})
 
 
 @app.get("/api/sessions/<session_id>/messages")
@@ -153,7 +228,11 @@ def chat():
 
         def run():
             try:
-                holder["result"] = chain.invoke({"question": question})
+                # Hold the session lock across the whole invoke: it reads and writes the
+                # session's shared memory, so concurrent chats on one session must not
+                # interleave (different sessions still run in parallel).
+                with session["lock"]:
+                    holder["result"] = chain.invoke({"question": question})
             except Exception as exc:  # noqa: BLE001 -- reported to the client below
                 holder["error"] = exc
             finally:

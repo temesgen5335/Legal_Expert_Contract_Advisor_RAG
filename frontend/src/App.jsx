@@ -1,224 +1,217 @@
-import { useEffect, useRef, useState } from "react";
-import Dropzone from "react-dropzone";
+import { useEffect, useState } from "react";
 import "./App.css";
 import Navbar from "./components/nav-bar";
+import SessionList from "./components/SessionList";
+import NewSessionPanel from "./components/NewSessionPanel";
+import ChatPanel from "./components/ChatPanel";
+import { createSession, listDocuments, streamChat } from "./lib/api";
+import { loadState, saveState, newClientId } from "./lib/storage";
 
-// Backend base URL. Override at build time with VITE_API_BASE for a deployed backend.
-const API = import.meta.env.VITE_API_BASE || "http://localhost:5000";
-
-const now = () =>
-  new Date().toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "numeric",
-  });
-
-function ChatMessage({ role, content, time, streaming }) {
-  const isUser = role === "user";
-  return (
-    <div className={`message-row ${isUser ? "from-user" : "from-bot"}`}>
-      <div className={`bubble ${isUser ? "bubble-user" : "bubble-bot"}`}>
-        <div className="bubble-role">{isUser ? "You" : "Contract Advisor"}</div>
-        <p className="bubble-text">
-          {content}
-          {streaming && <span className="caret">▋</span>}
-        </p>
-        {time && <small className="bubble-time">{time}</small>}
-      </div>
-    </div>
-  );
-}
-
-function Sidebar({ files, onAdd, onRemove, onIndex, session, onReset, status }) {
-  const busy = status === "indexing";
-  return (
-    <aside className="sidebar">
-      <h2>Document</h2>
-
-      {!session ? (
-        <>
-          <Dropzone onDrop={onAdd} disabled={busy}>
-            {({ getRootProps, getInputProps }) => (
-              <div {...getRootProps()} className="dropzone">
-                <input {...getInputProps()} />
-                <p>Drag &amp; drop a contract here, or click to choose</p>
-                <small>PDF, DOCX, TXT or EPUB</small>
-              </div>
-            )}
-          </Dropzone>
-
-          {files.length > 0 && (
-            <ul className="file-list">
-              {files.map((file, i) => (
-                <li key={i}>
-                  <span className="file-name">{file.name}</span>
-                  <button className="link-btn" onClick={() => onRemove(i)} disabled={busy}>
-                    remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <button
-            className="primary-btn"
-            onClick={onIndex}
-            disabled={files.length === 0 || busy}
-          >
-            {busy ? "Indexing…" : "Index & start chat"}
-          </button>
-        </>
-      ) : (
-        <div className="session-box">
-          <p className="session-label">Indexed &amp; ready:</p>
-          <ul className="file-list">
-            {session.files.map((name, i) => (
-              <li key={i}>
-                <span className="file-name">{name}</span>
-              </li>
-            ))}
-          </ul>
-          <button className="link-btn" onClick={onReset}>
-            Start over with a new document
-          </button>
-        </div>
-      )}
-    </aside>
-  );
-}
+const clock = () =>
+  new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "numeric" });
 
 export default function App() {
-  const [files, setFiles] = useState([]);
-  const [session, setSession] = useState(null); // {session_id, files}
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState("");
-  const [status, setStatus] = useState("idle"); // idle | indexing | ready | streaming
+  // Read persisted state from localStorage exactly once, on mount.
+  const [initial] = useState(loadState);
+  const [sessions, setSessions] = useState(initial.sessions);
+  const [activeKey, setActiveKey] = useState(initial.activeKey);
+  // "chat" shows the active session; "new" shows the ingestion panel (rail stays visible).
+  const [view, setView] = useState(initial.sessions.length ? "chat" : "new");
+
+  const [documents, setDocuments] = useState([]);
+  const [loadingDocs, setLoadingDocs] = useState(false);
+  const [busy, setBusy] = useState(false); // indexing / reopening
+  const [busyLabel, setBusyLabel] = useState("");
+  const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState("");
-  const panelRef = useRef(null);
 
+  // Persist history whenever it changes.
   useEffect(() => {
-    // Keep the newest message in view as tokens stream in.
-    const el = panelRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+    saveState({ sessions, activeKey });
+  }, [sessions, activeKey]);
 
-  const addFiles = (accepted) => setFiles((prev) => [...prev, ...accepted]);
-  const removeFile = (index) =>
-    setFiles((prev) => prev.filter((_, i) => i !== index));
+  const activeSession = sessions.find((s) => s.clientId === activeKey) || null;
 
-  const resetSession = () => {
-    setSession(null);
-    setMessages([]);
-    setFiles([]);
-    setError("");
-    setStatus("idle");
-  };
-
-  const indexDocument = async () => {
-    setError("");
-    setStatus("indexing");
+  const loadDocuments = async () => {
+    setLoadingDocs(true);
     try {
-      const form = new FormData();
-      files.forEach((file) => form.append("files", file));
-      const res = await fetch(`${API}/api/sessions`, { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "indexing failed");
-      setSession(data);
-      setMessages([
-        {
-          role: "assistant",
-          content: `Indexed ${data.files.join(", ")}. Ask me anything about it.`,
-          time: now(),
-        },
-      ]);
-      setStatus("ready");
+      setDocuments(await listDocuments());
     } catch (err) {
-      setError(err.message);
-      setStatus("idle");
-    }
-  };
-
-  const sendMessage = async () => {
-    const question = input.trim();
-    if (!question || !session || status === "streaming") return;
-
-    setError("");
-    setInput("");
-    setStatus("streaming");
-
-    // Append the user turn and an empty assistant turn we'll stream into.
-    setMessages((prev) => [
-      ...prev,
-      { role: "user", content: question, time: now() },
-      { role: "assistant", content: "", time: now(), streaming: true },
-    ]);
-
-    const appendToLast = (text) =>
-      setMessages((prev) => {
-        const copy = [...prev];
-        const last = copy[copy.length - 1];
-        copy[copy.length - 1] = { ...last, content: last.content + text };
-        return copy;
-      });
-
-    const finishLast = (patch) =>
-      setMessages((prev) => {
-        const copy = [...prev];
-        const last = copy[copy.length - 1];
-        copy[copy.length - 1] = { ...last, streaming: false, ...patch };
-        return copy;
-      });
-
-    try {
-      const res = await fetch(`${API}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: session.session_id, question }),
-      });
-      if (!res.ok || !res.body) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || `request failed (${res.status})`);
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let sep;
-        while ((sep = buffer.indexOf("\n\n")) >= 0) {
-          const raw = buffer.slice(0, sep).trim();
-          buffer = buffer.slice(sep + 2);
-          if (!raw.startsWith("data: ")) continue;
-          const evt = JSON.parse(raw.slice(6));
-
-          if (evt.type === "token") {
-            appendToLast(evt.data);
-          } else if (evt.type === "done") {
-            finishLast({ sources: evt.sources });
-          } else if (evt.type === "error") {
-            finishLast({
-              content: `⚠️ ${evt.message}`,
-            });
-            setError(evt.message);
-          }
-        }
-      }
-    } catch (err) {
-      finishLast({ content: `⚠️ ${err.message}` });
       setError(err.message);
     } finally {
-      setStatus((s) => (s === "streaming" ? "ready" : s));
+      setLoadingDocs(false);
     }
   };
 
-  const onKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
+  // Fetch the library the first time we need the new-session panel.
+  useEffect(() => {
+    if (view === "new" && documents.length === 0 && !loadingDocs) loadDocuments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  const openNew = () => {
+    setError("");
+    setView("new");
+  };
+
+  const cancelNew = () => {
+    if (sessions.length) {
+      setError("");
+      setView("chat");
+    }
+  };
+
+  const addSession = (data, source, files) => {
+    const session = {
+      clientId: newClientId(),
+      serverId: data.session_id,
+      title: data.title || files.join(", "),
+      source,
+      files: data.files || files,
+      messages: [
+        {
+          role: "assistant",
+          content: `Indexed ${(data.files || files).join(", ")}. Ask me anything about it.`,
+          time: clock(),
+        },
+      ],
+      createdAt: Date.now(),
+      needsReopen: false,
+    };
+    setSessions((prev) => [session, ...prev]);
+    setActiveKey(session.clientId);
+    setView("chat");
+  };
+
+  const createFromDocument = async (doc) => {
+    setBusy(true);
+    setBusyLabel(`Indexing ${doc.name}…`);
+    setError("");
+    try {
+      const data = await createSession({ documentId: doc.id });
+      addSession(data, { kind: "server", ids: [doc.id] }, [doc.name]);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
+    }
+  };
+
+  const createFromUpload = async (files) => {
+    setBusy(true);
+    setBusyLabel(`Indexing ${files.map((f) => f.name).join(", ")}…`);
+    setError("");
+    try {
+      const data = await createSession({ files });
+      addSession(data, { kind: "upload", names: files.map((f) => f.name) },
+        files.map((f) => f.name));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
+    }
+  };
+
+  const selectSession = (clientId) => {
+    setError("");
+    setActiveKey(clientId);
+    setView("chat");
+  };
+
+  const deleteSession = (clientId) => {
+    const next = sessions.filter((s) => s.clientId !== clientId);
+    setSessions(next);
+    if (clientId === activeKey) {
+      if (next.length) setActiveKey(next[0].clientId);
+      else {
+        setActiveKey(null);
+        setView("new");
+      }
+    }
+  };
+
+  const patchLast = (clientId, updater) =>
+    setSessions((prev) =>
+      prev.map((s) => {
+        if (s.clientId !== clientId) return s;
+        const msgs = s.messages.slice();
+        msgs[msgs.length - 1] = updater(msgs[msgs.length - 1]);
+        return { ...s, messages: msgs };
+      })
+    );
+
+  const sendMessage = async (text) => {
+    if (!activeSession || streaming) return;
+    const targetKey = activeSession.clientId;
+    const serverId = activeSession.serverId;
+
+    setError("");
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.clientId === targetKey
+          ? {
+              ...s,
+              messages: [
+                ...s.messages,
+                { role: "user", content: text, time: clock() },
+                { role: "assistant", content: "", time: clock(), streaming: true },
+              ],
+            }
+          : s
+      )
+    );
+    setStreaming(true);
+
+    try {
+      const { sources } = await streamChat({
+        sessionId: serverId,
+        question: text,
+        onToken: (tok) => patchLast(targetKey, (m) => ({ ...m, content: m.content + tok })),
+      });
+      patchLast(targetKey, (m) => ({ ...m, streaming: false, sources }));
+    } catch (err) {
+      if (err.code === 404) {
+        setSessions((prev) =>
+          prev.map((s) => (s.clientId === targetKey ? { ...s, needsReopen: true } : s))
+        );
+        patchLast(targetKey, (m) => ({
+          ...m,
+          streaming: false,
+          content: m.content || "⚠️ This session is no longer on the server — reopen it to continue.",
+        }));
+      } else {
+        patchLast(targetKey, (m) => ({
+          ...m,
+          streaming: false,
+          content: (m.content ? m.content + "\n\n" : "") + `⚠️ ${err.message}`,
+        }));
+        setError(err.message);
+      }
+    } finally {
+      setStreaming(false);
+    }
+  };
+
+  const reopenSession = async (clientId) => {
+    const s = sessions.find((x) => x.clientId === clientId);
+    if (!s || s.source?.kind !== "server") return;
+    setBusy(true);
+    setBusyLabel("Reopening…");
+    setError("");
+    try {
+      const data = await createSession({ documentIds: s.source.ids });
+      setSessions((prev) =>
+        prev.map((x) =>
+          x.clientId === clientId ? { ...x, serverId: data.session_id, needsReopen: false } : x
+        )
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
     }
   };
 
@@ -226,51 +219,36 @@ export default function App() {
     <div className="app">
       <Navbar />
       <div className="layout">
-        <Sidebar
-          files={files}
-          onAdd={addFiles}
-          onRemove={removeFile}
-          onIndex={indexDocument}
-          session={session}
-          onReset={resetSession}
-          status={status}
+        <SessionList
+          sessions={sessions}
+          activeKey={activeKey}
+          creating={view === "new"}
+          onSelect={selectSession}
+          onDelete={deleteSession}
+          onNew={openNew}
         />
 
-        <main className="chat">
-          <div className="chat-panel" ref={panelRef}>
-            {messages.length === 0 && (
-              <div className="empty-hint">
-                Upload a contract on the left to begin.
-              </div>
-            )}
-            {messages.map((msg, i) => (
-              <ChatMessage key={i} {...msg} />
-            ))}
-          </div>
-
-          {error && <div className="error-banner">{error}</div>}
-
-          <div className="composer">
-            <input
-              className="composer-input"
-              type="text"
-              placeholder={
-                session ? "Ask a question about the contract…" : "Index a document first"
-              }
-              value={input}
-              disabled={!session || status === "streaming"}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={onKeyDown}
-            />
-            <button
-              className="primary-btn"
-              onClick={sendMessage}
-              disabled={!session || status === "streaming" || !input.trim()}
-            >
-              {status === "streaming" ? "…" : "Ask"}
-            </button>
-          </div>
-        </main>
+        {view === "new" ? (
+          <NewSessionPanel
+            documents={documents}
+            loadingDocs={loadingDocs}
+            onPickDocument={createFromDocument}
+            onUpload={createFromUpload}
+            busy={busy}
+            busyLabel={busyLabel}
+            error={error}
+            canCancel={sessions.length > 0}
+            onCancel={cancelNew}
+          />
+        ) : (
+          <ChatPanel
+            session={activeSession}
+            streaming={streaming}
+            error={error}
+            onSend={sendMessage}
+            onReopen={reopenSession}
+          />
+        )}
       </div>
     </div>
   );
