@@ -62,7 +62,7 @@ def build_eval_dataset(records):
     contexts were dropped in cell 20, so the two retriever metrics had no input even if
     the type had been right.
     """
-    from datasets import Dataset
+    from datasets import Dataset, Features, Sequence, Value
 
     records = list(records)
     if not records:
@@ -80,7 +80,20 @@ def build_eval_dataset(records):
         columns["contexts"].append(contexts)                      # list[str] per row
         columns["ground_truth"].append(str(record["ground_truth"]))  # str, not list
 
-    return Dataset.from_dict(columns)
+    # Declare the schema explicitly rather than letting datasets infer it. Inference reads
+    # the inner type of `contexts` from the data, so a row whose retrieval returned nothing
+    # (contexts == []) yields a Sequence with a null element type -- which ragas rejects
+    # with "should be of type Sequence[string]". That never surfaced while scoring the
+    # whole set at once (other rows supplied the string type), but scoring row-by-row a
+    # single empty-contexts row would crash the run. Pinning the type keeps such a row
+    # scoreable (as the retrieval miss it is).
+    features = Features({
+        "question": Value("string"),
+        "answer": Value("string"),
+        "contexts": Sequence(Value("string")),
+        "ground_truth": Value("string"),
+    })
+    return Dataset.from_dict(columns, features=features)
 
 
 def to_file_storage(path):
@@ -296,13 +309,19 @@ def score_incrementally(records, out_path, batch=None):
         result = score_dataset(dataset)
         row = result.to_pandas()
 
-        # A NaN metric means ragas could not score it -- almost always the daily token cap
-        # or a timeout firing mid-row (score_dataset swallows those into NaN rather than
-        # raising). Do NOT persist such a row: writing it would mark the question "scored"
-        # and resume would skip it forever, baking the failure in. Stop the batch instead
-        # so the row is retried cleanly on the next run (e.g. after the daily reset).
+        # Two very different reasons a metric comes back NaN, told apart by whether the row
+        # actually retrieved anything:
+        #   * contexts retrieved, yet NaN  -> a *transient* failure (daily token cap or a
+        #     timeout that score_dataset swallowed). Retrying works, so do NOT persist it
+        #     (that would bake the failure in as "scored") -- stop and let a re-run pick it
+        #     up once budget is back.
+        #   * contexts empty               -> a *permanent* retrieval miss: the retriever
+        #     found nothing for this question, so the context metrics can't be computed no
+        #     matter how often we retry. Persist it honestly (a low/blank retrieval score
+        #     is the true result) and move on, rather than looping on it forever.
+        had_contexts = bool(record.get("contexts"))
         present = [c for c in METRIC_COLUMNS if c in row.columns]
-        if row[present].isna().any(axis=None):
+        if had_contexts and row[present].isna().any(axis=None):
             failed = [c for c in present if bool(row[c].isna().any())]
             LOGGER.warning(
                 "row not scored (NaN in %s) -- likely the daily token cap or a timeout. "
@@ -310,6 +329,12 @@ def score_incrementally(records, out_path, batch=None):
                 ", ".join(failed),
             )
             break
+        if not had_contexts:
+            LOGGER.warning(
+                "'%s' retrieved no context -- recording it as a retrieval miss "
+                "(context metrics will be blank for this row)",
+                record["question"][:60],
+            )
 
         # Append with a header only when the file is new, so repeated runs concatenate.
         write_header = not out_path.exists()
