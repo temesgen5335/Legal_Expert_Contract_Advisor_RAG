@@ -4,6 +4,10 @@
 # Notebook-only exploration dependencies:  requirements-notebooks.txt
 # JavaScript dependencies:                 frontend/package.json
 #
+# NOT pinned here (a local path, not a PyPI package): agentkit, which does LLM routing
+# (scripts/providers.py -> agentkit.llm.build_chain). Install it with
+# `pip install -e /path/to/personalAgent`, or set AGENTKIT_SRC to its src/ dir. See README.
+#
 # Removed from this file, with reasons:
 #   axios, cors        npm packages; axios is already in frontend/package.json, and the
 #                      backend's CORS comes from flask-cors below

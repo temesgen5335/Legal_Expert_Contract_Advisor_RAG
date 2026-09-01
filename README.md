@@ -69,7 +69,21 @@ pip install -r requirements.txt
 pip install -c requirements.txt "langchain-huggingface<0.1" "sentence-transformers>=3.0"
 ```
 
-5. Add a provider key to a `.env` file at the repo root (any one provider):
+5. LLM routing uses the standalone [agentkit](https://github.com/) at
+   `personalAgent/src/agentkit` (`agentkit.llm.build_chain`) — the source of truth for
+   the provider table, credential-based admission, and ordering. Make it importable:
+
+```sh
+pip install -e /path/to/personalAgent          # or:
+export AGENTKIT_SRC=/path/to/personalAgent/src  # add the src dir to sys.path
+```
+
+`scripts/providers.py` falls back to `AGENTKIT_SRC` (default
+`/Users/temesgeng/repos/personalAgent/src`) if agentkit isn't installed, then wraps
+agentkit's chosen provider in the LangChain client the pipeline needs. Embeddings are
+resolved locally in this repo (agentkit is chat-only).
+
+6. Add a provider key to a `.env` file at the repo root (any one provider):
 
 ```sh
 echo 'GROQ_API_KEY=gsk_your_key_here' > .env      # or GEMINI_API_KEY / OPENAI_API_KEY / ...

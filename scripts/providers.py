@@ -1,42 +1,32 @@
 """Provider-agnostic construction of the chat model and embeddings this RAG pipeline uses.
 
-The pipeline was hard-wired to OpenAI in two places: a module-level
-`ChatOpenAI(model_name="gpt-3.5-turbo")` and a bare `OpenAIEmbeddings()`. Both are now
-resolved from configuration, so the same code runs against Groq, Gemini, Cerebras,
-OpenRouter, GitHub Models, Qwen, Anthropic, a local Ollama/vLLM server, or OpenAI.
+**Chat routing is delegated to the standalone agentkit** at
+`personalAgent/src/agentkit` (`agentkit.llm.build_chain`) -- the reusable, separately
+tested source of truth for the provider table, credential-based admission, and ordering.
+This file no longer keeps its own copy of that table; it asks agentkit which provider
+wins, then wraps the chosen one in the LangChain object the rest of the pipeline needs.
 
-The provider table and the admission rule are adapted from
-`personalAgent/src/agentkit/llm/chain.py`:
+Why wrap rather than call agentkit directly: `ConversationalRetrievalChain.from_llm` and
+`ragas.evaluate(llm=...)` require a LangChain `BaseLanguageModel`, and the Flask app
+streams tokens through LangChain's `ChatOpenAI(streaming=True, callbacks=...)`. agentkit's
+backends speak its own non-streaming `ChatRequest`/`ChatResult` IR -- the right shape for
+an agent tool-loop, the wrong shape here -- so we take agentkit's *routing decision*
+(provider name + model + base URL + key) and construct the matching LangChain client.
 
-  * **Descriptors are data, not code.** Adding a provider is one row; adding a *key* is
-    nothing at all -- the provider joins the chain on its own.
-  * **A provider joins when its credential is present.** Nothing else is required.
-  * **`LLM_PROVIDER` orders, it does not admit.** It moves a provider to the front of
-    the order; it cannot conjure one whose key is missing.
-  * **Nothing here imports a provider SDK at module scope**, so this module loads (and
-    its table can be inspected and tested) with no SDK installed at all.
+Making agentkit importable: it is imported normally if installed; otherwise `AGENTKIT_SRC`
+(default `/Users/temesgeng/repos/personalAgent/src`) is put on `sys.path`. Set that env
+var, or `pip install -e` the personalAgent repo, to point at agentkit elsewhere.
 
-Two things differ from agentkit on purpose:
-
-1. **These resolve to LangChain objects**, because that is what
-   `ConversationalRetrievalChain` and `ragas.evaluate(llm=..., embeddings=...)` accept.
-   agentkit's backends speak its own `ChatRequest`/`ChatResult` IR, which is the right
-   shape for an agent loop and the wrong shape here.
-
-2. **Chat and embeddings have separate tables.** Most chat providers serve no embedding
-   endpoint at all -- Groq, Cerebras, OpenRouter, GitHub Models and Anthropic do not --
-   so treating "the provider" as one choice would silently break retrieval. Embeddings
-   fall back to a local sentence-transformers model, which needs no key and no network.
-
-We resolve a single chat model rather than a failover chain because
-`ConversationalRetrievalChain.from_llm` requires a `BaseLanguageModel`, and LangChain's
-`.with_fallbacks()` returns a `Runnable` that is not one. The full ordered candidate list
-is still reported, so a diagnostic can show what else was available.
+**Embeddings stay local to this file.** agentkit is chat-only, and most chat providers
+serve no embedding endpoint (Groq, Cerebras, OpenRouter, GitHub Models, Anthropic), so a
+separate table resolves embeddings and falls back to a local sentence-transformers model
+that needs no key and no network.
 """
 
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
@@ -58,58 +48,32 @@ def _get(settings, field_name: str) -> str:
     return (getattr(settings, field_name, "") or "").strip()
 
 
-# --- provider table ----------------------------------------------------------------
+# --- agentkit (chat routing) -------------------------------------------------------
+# The chat provider table, admission rule and ordering live in agentkit, not here.
 
 
-@dataclass(frozen=True)
-class ChatProvider:
-    """How to reach one chat provider, and where its settings live."""
+def _agentkit_llm():
+    """Import and return `agentkit.llm`, adding AGENTKIT_SRC to sys.path if needed.
 
-    name: str
-    key_field: str
-    model_field: str
-    base_url: str | None = None
-    kind: str = "openai"          # "openai" (OpenAI-compatible) | "anthropic"
-    default_model: str = ""
-    base_url_field: str = ""      # for self-hosted / custom endpoints
-    requires_key: bool = True     # local servers usually need none
-
-
-# Model slugs are defaults, not commitments: every row is overridable by its
-# `*_MODEL` variable. Where a provider offers a rolling alias we prefer it -- a pinned
-# slug that gets retired takes the whole provider down, which is the more expensive
-# failure for a best-effort chain.
-CHAT_PROVIDERS: tuple[ChatProvider, ...] = (
-    ChatProvider("groq", "groq_api_key", "groq_model",
-                 "https://api.groq.com/openai/v1",
-                 default_model="openai/gpt-oss-20b"),
-    ChatProvider("cerebras", "cerebras_api_key", "cerebras_model",
-                 "https://api.cerebras.ai/v1",
-                 default_model="llama-3.3-70b"),
-    ChatProvider("gemini", "gemini_api_key", "gemini_model",
-                 "https://generativelanguage.googleapis.com/v1beta/openai/",
-                 default_model="gemini-flash-latest"),
-    ChatProvider("github", "github_models_token", "github_models_model",
-                 "https://models.github.ai/inference",
-                 default_model="openai/gpt-4o-mini"),
-    ChatProvider("openrouter", "openrouter_api_key", "openrouter_model",
-                 "https://openrouter.ai/api/v1",
-                 default_model="openai/gpt-oss-20b:free"),
-    ChatProvider("qwen", "qwen_api_key", "qwen_model",
-                 "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-                 default_model="qwen-plus"),
-    ChatProvider("custom", "custom_llm_api_key", "custom_llm_model",
-                 None, base_url_field="custom_llm_base_url", requires_key=False),
-    ChatProvider("openai", "openai_api_key", "openai_model",
-                 None, default_model="gpt-4o-mini"),
-    ChatProvider("anthropic", "anthropic_api_key", "anthropic_model",
-                 None, kind="anthropic", default_model="claude-sonnet-5"),
-)
-
-# Free and fast first, so reaching a paid key is a deliberate escalation rather than a
-# surprise on the bill. This orders; admission is by credential.
-DEFAULT_ORDER = ("groq", "cerebras", "gemini", "github", "openrouter", "qwen",
-                 "custom", "openai", "anthropic")
+    Imported lazily (not at module scope) so this file still loads for the embeddings
+    path and the tests when agentkit is absent -- the error only fires when a chat model
+    is actually requested.
+    """
+    try:
+        import agentkit.llm as ak
+    except ImportError:
+        src = os.environ.get("AGENTKIT_SRC", "/Users/temesgeng/repos/personalAgent/src")
+        if src and os.path.isdir(os.path.join(src, "agentkit")) and src not in sys.path:
+            sys.path.insert(0, src)
+        try:
+            import agentkit.llm as ak
+        except ImportError as exc:  # pragma: no cover - environment-specific
+            raise RuntimeError(
+                "agentkit is required for LLM routing but could not be imported. "
+                "`pip install -e` the personalAgent repo, or set AGENTKIT_SRC to the "
+                f"directory containing the `agentkit` package (tried {src!r}).\n{exc}"
+            ) from exc
+    return ak
 
 
 @dataclass
@@ -137,95 +101,67 @@ class Resolution:
         return "\n".join(lines)
 
 
-def resolve_chat(settings, *, providers=CHAT_PROVIDERS, order=DEFAULT_ORDER) -> Resolution:
-    """Work out which chat providers are usable, best first. Constructs nothing.
+def resolve_chat(settings) -> Resolution:
+    """Ask agentkit which chat providers are usable, best first. Constructs no client.
 
-    Kept separate from `build_chat_model` so the table's logic is testable with no SDK
-    installed and no network -- which is also how you get a useful diagnostic out of a
-    machine where the call itself would fail.
+    A thin adapter over `agentkit.llm.build_chain`: the chain reports the ordered,
+    admitted backends and the skip reasons, which map straight onto our `Resolution` so
+    `describe()` and the eval's pre-flight keep working unchanged.
     """
-    by_name = {p.name: p for p in providers}
-    preferred = _get(settings, "llm_provider").lower()
-    sequence = ([preferred] if preferred in by_name else []) + \
-               [n for n in order if n != preferred]
+    ak = _agentkit_llm()
+    report = ak.build_chain(settings, report=True)
 
     out = Resolution()
-    if preferred and preferred not in by_name:
-        out.skipped.append((preferred, "unknown provider name in LLM_PROVIDER"))
-
-    for name in sequence:
-        spec = by_name.get(name)
-        if spec is None:
-            continue
-
-        base_url = spec.base_url
-        if spec.base_url_field:
-            base_url = _get(settings, spec.base_url_field) or None
-            if not base_url:
-                out.skipped.append((name, f"no {spec.base_url_field} set"))
-                continue
-
-        api_key = _get(settings, spec.key_field)
-        if spec.requires_key and not api_key:
-            out.skipped.append((name, f"no {spec.key_field}"))
-            continue
-
-        model = _get(settings, spec.model_field) or spec.default_model
-        if not model:
-            out.skipped.append((name, f"no {spec.model_field} and no default"))
-            continue
-
-        out.candidates.append((name, model))
-
+    out.skipped = list(report.skipped)
+    out.candidates = [(b.name, b.model) for b in report.backends]
     if out.candidates:
         out.chosen = out.candidates[0]
     return out
 
 
-def build_chat_model(settings=None, *, temperature: float = 0.0, resolution=None,
-                     **model_kwargs):
-    """Return a LangChain chat model for the best available provider.
+def build_chat_model(settings=None, *, temperature: float = 0.0, **model_kwargs):
+    """Return a LangChain chat model for the provider agentkit routes to.
 
-    Raises RuntimeError listing every skip reason if nothing is configured -- an empty
-    chain should explain itself rather than surface later as an auth error.
-
-    `model_kwargs` pass straight through to the underlying chat class, so a caller can ask
-    for `streaming=True` and `callbacks=[...]` (how the Flask app streams answer tokens to
-    the browser) without this function needing to know what those mean.
+    agentkit decides *which* provider and model win; this constructs the matching
+    LangChain client (so `ConversationalRetrievalChain`/`ragas` get a `BaseLanguageModel`
+    and the app can stream). `model_kwargs` pass straight through -- e.g. `streaming=True`
+    and `callbacks=[...]` for the Flask app's token streaming.
     """
     settings = settings if settings is not None else settings_from_env()
-    resolution = resolution or resolve_chat(settings)
-    if not resolution.chosen:
+    ak = _agentkit_llm()
+    report = ak.build_chain(settings, report=True)
+    if not report.backends:
         raise RuntimeError(
-            "no LLM provider is configured.\n" + resolution.render()
+            "no LLM provider is configured.\n" + str(report)
             + "\n\nSet any one provider key (e.g. GROQ_API_KEY, GEMINI_API_KEY, "
               "OPENAI_API_KEY, ANTHROPIC_API_KEY), or point CUSTOM_LLM_BASE_URL at a "
               "local OpenAI-compatible server such as Ollama."
         )
 
-    name, model = resolution.chosen
-    spec = {p.name: p for p in CHAT_PROVIDERS}[name]
-    api_key = _get(settings, spec.key_field) or "not-needed"
+    backend = report.backends[0]
+    # The backend resolved these already; mirror the exact key/URL into the LangChain
+    # client. `name` may be "openrouter:<model>" under free fan-out -> strip to the base.
+    base_name = backend.name.split(":")[0]
+    spec = {p.name: p for p in ak.DEFAULT_PROVIDERS}.get(base_name)
+    kind = spec.kind if spec else "openai"
+    api_key = getattr(backend, "_api_key", None) or (
+        _get(settings, spec.key_field) if spec and spec.key_field else "") or "not-needed"
+    base_url = getattr(backend, "_base_url", None) or (spec.base_url if spec else None)
+    model = backend.model
 
-    # Imported here, not at module scope, so this file loads with no SDK present.
-    if spec.kind == "anthropic":
+    if kind == "anthropic":
         try:
             from langchain_anthropic import ChatAnthropic
         except ImportError as exc:
             raise RuntimeError(
                 "the anthropic provider needs `pip install langchain-anthropic`. Every "
-                "other provider in the table is OpenAI-compatible and needs nothing "
-                "extra."
+                "other provider agentkit routes to is OpenAI-compatible and needs "
+                "nothing extra."
             ) from exc
-
         return ChatAnthropic(model=model, api_key=api_key, temperature=temperature,
                              **model_kwargs)
 
     from langchain_openai import ChatOpenAI
-
-    base_url = spec.base_url
-    if spec.base_url_field:
-        base_url = _get(settings, spec.base_url_field) or None
 
     return ChatOpenAI(model=model, api_key=api_key, base_url=base_url,
                       temperature=temperature, **model_kwargs)
