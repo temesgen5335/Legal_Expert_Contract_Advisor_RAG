@@ -1,24 +1,92 @@
-langchain
-unstructured # Document loading
-chromadb # Vector storage
-openai # For embeddings
-tiktoken  # For embeddings
-pinecone-client
-langchain
-langchain-openai
-langchain_community
-langchain_pinecone
-langchain[docarray]
-docarray
-pydantic==1.10.8
-python-dotenv 
-pinecone-client 
-scikit-learn
-datasets==2.10.1
-pypdf
-tabula
-ragas==0.0.22
-flask
-axios
-cors
-haystack
+# Requirements for the served pipeline and the RAGAS evaluation -- everything you need to
+# produce the baseline score table, and nothing you don't.
+#
+# Notebook-only exploration dependencies:  requirements-notebooks.txt
+# JavaScript dependencies:                 frontend/package.json
+#
+# NOT pinned here (a local path, not a PyPI package): agentkit, which does LLM routing
+# (scripts/providers.py -> agentkit.llm.build_chain). Install it with
+# `pip install -e /path/to/personalAgent`, or set AGENTKIT_SRC to its src/ dir. See README.
+#
+# Removed from this file, with reasons:
+#   axios, cors        npm packages; axios is already in frontend/package.json, and the
+#                      backend's CORS comes from flask-cors below
+#   chromadb, pinecone-client, langchain_pinecone, docarray, tabula
+#                      imported nowhere in this repo
+#   haystack           the Elasticsearch comparison in evaluation/ragas.ipynb was
+#                      abandoned at `ModuleNotFoundError: haystack.pipeline`; the modern
+#                      package is `farm-haystack`/`haystack-ai` with a different API
+#   duplicate langchain / pinecone-client lines
+
+# --- Orchestration and models -------------------------------------------------
+# ragas 0.1.x pins langchain<0.3, and <0.3 is also the last line where the
+# `langchain.chat_models` / `.embeddings` / `.vectorstores` imports in flask/rag_app.py
+# still resolve. Keep these two facts in step when bumping.
+langchain>=0.2,<0.3
+langchain-core>=0.2,<0.3
+langchain-community>=0.2,<0.3
+langchain-openai>=0.1.8,<0.2
+openai>=1.30,<2
+tiktoken>=0.7,<1
+
+# --- Vector store -------------------------------------------------------------
+# Qdrant is the decision: it is what flask/rag_app.py serves. Weaviate was explored in
+# notebooks only and lives in requirements-notebooks.txt.
+#
+# The upper bound is load-bearing and was found by running the thing. langchain-community
+# 0.2.x's Qdrant wrapper calls `client.recreate_collection(..., init_from=...)`, which
+# newer clients reject outright:
+#     AssertionError: Unknown arguments: ['init_from']
+# 1.9.2 is verified working end to end. Lifting this pin means migrating to the
+# `langchain-qdrant` package and `QdrantVectorStore`, which is the real forward path --
+# the wrapper in langchain-community is deprecated.
+qdrant-client>=1.9,<1.10
+
+# --- Document loading ---------------------------------------------------------
+pdfminer.six>=20231228          # PDFMinerLoader -- the served loader
+pypdf>=4.2,<6
+unstructured>=0.14,<1           # Unstructured{WordDocument,EPub}Loader
+python-docx>=1.1,<2
+
+# --- Evaluation ---------------------------------------------------------------
+ragas==0.1.21                   # 0.0.22 predates the ragas.testset.generator API in use
+datasets>=2.19,<3               # was pinned to 2.10.1, too old for this ragas. The upper
+                                # bound is load-bearing: datasets 3+ replaced the
+                                # `Sequence` feature type with `List`, and ragas 0.1.21's
+                                # validate_column_dtypes does `isinstance(feature,
+                                # Sequence)` on the `contexts` column -- which a `List`
+                                # fails, so evaluate() raises before scoring a single row.
+                                # 2.21.0 is verified working end to end.
+nest-asyncio>=1.6,<2
+
+# --- Web API ------------------------------------------------------------------
+flask>=3.0,<4
+flask-cors>=4.0
+
+# --- Shared -------------------------------------------------------------------
+# numpy<2 is not cosmetic: langchain 0.2.x declares `numpy<2.0.0` on Python >=3.12, while
+# ragas asks only for `numpy`. Left unpinned, pip installs 2.x and langchain is then
+# formally unsatisfied. qdrant-client >=1.12 requires numpy>=2.1 on 3.13, so it cannot be
+# reconciled with langchain 0.2.x at all -- which is the other half of the pin above.
+numpy>=1.26,<2
+pandas>=2.2,<3
+python-dotenv>=1.0,<2
+pydantic>=2.7,<3                # the notebooks ran under 2.8; the old 1.10.8 pin
+                                # contradicted the code that actually executed
+
+# --- Optional providers -------------------------------------------------------
+# Every provider in scripts/providers.py is reachable through langchain-openai above
+# EXCEPT these two, which need their own package. Neither is required to run the
+# pipeline; install the one you actually use.
+#
+#   langchain-anthropic>=0.1.20,<0.2     # to use ANTHROPIC_API_KEY
+#
+#   langchain-huggingface>=0.0.3,<0.1    # for the local, key-free embedding fallback.
+#   sentence-transformers>=3.0           #   (pulls torch -- around 2 GB). The <0.1 upper
+#                                        #   bound is load-bearing: langchain-huggingface
+#                                        #   0.1+ requires langchain-core>=0.3, which pip
+#                                        #   will happily upgrade to -- silently breaking
+#                                        #   the langchain 0.2 stack above (langchain.memory
+#                                        #   then fails on a moved langchain_core import).
+#                                        #   Install with `-c requirements.txt` so the pins
+#                                        #   here constrain it.

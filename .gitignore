@@ -1,5 +1,16 @@
-#document datas
-data/
+#document datas -- real contracts stay out of version control.
+# Note git cannot re-include a path under an excluded *directory*, so this excludes the
+# directory's contents (data/*) rather than the directory itself, which is what makes the
+# negations below work at all.
+data/*
+
+# ...but the synthetic specimen corpus IS tracked: it is the only corpus a fresh clone
+# has, and it is invented, so there is nothing to protect.
+!data/sample/
+data/sample/*
+!data/sample/*.txt
+!data/sample/*.csv
+!data/sample/README.md
 
 #environment variable
 we11env/
@@ -12,3 +23,16 @@ flask/fenv/
 notebooks/Autogen_agent.ipynb
 
 
+
+#python bytecode
+__pycache__/
+*.py[cod]
+
+#local qdrant store written by flask/rag_app.py
+new_embeding/
+
+#evaluation output -- generated score tables and the prediction cache. Regenerable from
+# the corpus + a provider key, and may contain text from a private (gitignored) corpus.
+evaluation/baseline_scores.csv
+evaluation/smoke_scores.csv
+evaluation/predictions.jsonl
